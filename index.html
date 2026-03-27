@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Memory Chains</title>
+  <style>
+    :root {
+      --bg: #1a1d24;
+      --panel: #242830;
+      --text: #e8eaef;
+      --muted: #8b92a5;
+      --accent: #6c9cff;
+      --ok: #5ecf8a;
+      --bad: #e07a7a;
+      --tile: #343b4a;
+      --tile-hi: #4a5570;
+      --path: rgba(108, 156, 255, 0.35);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% -20%, #2a3142, var(--bg));
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.25rem;
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin: 0 0 0.25rem;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      text-align: center;
+      max-width: 28rem;
+      line-height: 1.45;
+    }
+    .sub.demo-badge {
+      margin-top: -0.35rem;
+      max-width: 34rem;
+      font-size: 0.8rem;
+    }
+    .sub.demo-badge code {
+      font-size: 0.9em;
+      color: var(--accent);
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .stat {
+      background: var(--panel);
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+    }
+    .stat strong { color: var(--accent); }
+    .stat.timer-warn strong { color: #e8b86a; }
+    .stat.timer-critical strong { color: var(--bad); }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.5rem 1rem;
+      background: var(--accent);
+      color: #0f1115;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid #3d4555;
+    }
+    button.secondary:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    button.icon {
+      width: 2.5rem;
+      padding: 0.5rem;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+    .bar-level {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .reset-progress {
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0.25rem;
+    }
+    .reset-progress:hover { color: var(--text); }
+    .board-wrap {
+      background: var(--panel);
+      padding: 0.65rem;
+      border-radius: 14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    .board {
+      display: grid;
+      gap: 4px;
+      --cell: min(11vw, 52px);
+    }
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--cell) * 0.42);
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s;
+    }
+    .cell.empty {
+      background: rgba(255,255,255,0.04);
+      border: 1px dashed rgba(255,255,255,0.08);
+    }
+    .cell.tile {
+      background: var(--tile);
+      border: 2px solid rgba(255,255,255,0.12);
+      cursor: pointer;
+      user-select: none;
+    }
+    .cell.tile:hover { background: var(--tile-hi); }
+    .cell.tile.selected {
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 156, 255, 0.25);
+    }
+    .cell.path {
+      background: var(--path);
+      border-color: rgba(108, 156, 255, 0.5);
+    }
+    .cell.shake { animation: shake 0.35s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,12,18,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 1rem;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      padding: 1.5rem 1.75rem;
+      border-radius: 16px;
+      max-width: 22rem;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    .modal h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+    .modal p { color: var(--muted); margin: 0 0 1.25rem; line-height: 1.5; }
+    .modal .actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+    .protocol-hint {
+      padding: 1.25rem;
+      max-width: 32rem;
+      margin: 0 auto;
+      text-align: center;
+      line-height: 1.55;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .protocol-hint code { color: var(--accent); font-size: 0.88em; }
+    .protocol-hint a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <h1>Memory Chains</h1>
+  <p class="sub">Пара одинаковых тайлов — только если есть путь по <strong>пустым</strong> клеткам внутри поля с не более чем <strong>одним поворотом</strong> (прямая или одна «ломаная»). Каждая попытка — минус один ход; на уровень есть <strong>лимит времени</strong>.</p>
+
+  <div class="bar">
+    <span class="stat bar-level">
+      <button type="button" class="secondary icon" id="btnPrev" aria-label="Предыдущий уровень">‹</button>
+      <span>Уровень <strong id="levelIdx">1</strong> / <span id="levelTotal">15</span></span>
+      <button type="button" class="secondary icon" id="btnNext" aria-label="Следующий уровень">›</button>
+    </span>
+    <span class="stat" id="unlockStat" title="Открыто уровней">Открыто: <strong id="unlockCount">1</strong></span>
+    <span class="stat">Ходы: <strong id="movesLeft">—</strong></span>
+    <span class="stat timer" id="timerWrap" title="Секунды на уровень">Время: <strong id="timeLeft">—</strong></span>
+    <button type="button" class="secondary" id="btnRestart">Заново</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" aria-label="Игровое поле"></div>
+  </div>
+
+  <button type="button" class="reset-progress" id="btnResetProgress">Сбросить прогресс</button>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 id="modalTitle">—</h2>
+      <p id="modalText">—</p>
+      <div class="actions">
+        <button type="button" id="modalPrimary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- game-loader: при npm run build-demo эта секция заменяется в demo.html на встроенный бандл -->
+  <script>
+    (function () {
+      if (location.protocol === "file:") {
+        var board = document.getElementById("board");
+        if (board) {
+          board.innerHTML =
+            '<div class="protocol-hint">Полная версия подключает скрипты как <strong>ES-модули</strong>. При открытии страницы с диска (<code>file://</code>) браузер обычно <strong>не загружает</strong> такие файлы — игра не стартует.<br><br><strong>Варианты:</strong><br>• Откройте <a href="demo.html">demo.html</a> — одна страница, работает с диска.<br>• Или в терминале из папки проекта: <code>npx serve .</code> — затем откройте адрес вида <code>http://localhost:…</code> и снова <code>index.html</code>.</div>';
+        }
+        return;
+      }
+      var el = document.createElement("script");
+      el.type = "module";
+      el.src = "src/main.js";
+      document.body.appendChild(el);
+    })();
+  </script>
+</body>
+</html>

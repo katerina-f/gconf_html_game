@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Memory Chains — демо</title>
+  <style>
+    :root {
+      --bg: #1a1d24;
+      --panel: #242830;
+      --text: #e8eaef;
+      --muted: #8b92a5;
+      --accent: #6c9cff;
+      --ok: #5ecf8a;
+      --bad: #e07a7a;
+      --tile: #343b4a;
+      --tile-hi: #4a5570;
+      --path: rgba(108, 156, 255, 0.35);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% -20%, #2a3142, var(--bg));
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.25rem;
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin: 0 0 0.25rem;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      text-align: center;
+      max-width: 28rem;
+      line-height: 1.45;
+    }
+    .sub.demo-badge {
+      margin-top: -0.35rem;
+      max-width: 34rem;
+      font-size: 0.8rem;
+    }
+    .sub.demo-badge code {
+      font-size: 0.9em;
+      color: var(--accent);
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .stat {
+      background: var(--panel);
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+    }
+    .stat strong { color: var(--accent); }
+    .stat.timer-warn strong { color: #e8b86a; }
+    .stat.timer-critical strong { color: var(--bad); }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.5rem 1rem;
+      background: var(--accent);
+      color: #0f1115;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid #3d4555;
+    }
+    button.secondary:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    button.icon {
+      width: 2.5rem;
+      padding: 0.5rem;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+    .bar-level {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .reset-progress {
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0.25rem;
+    }
+    .reset-progress:hover { color: var(--text); }
+    .board-wrap {
+      background: var(--panel);
+      padding: 0.65rem;
+      border-radius: 14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    .board {
+      display: grid;
+      gap: 4px;
+      --cell: min(11vw, 52px);
+    }
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--cell) * 0.42);
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s;
+    }
+    .cell.empty {
+      background: rgba(255,255,255,0.04);
+      border: 1px dashed rgba(255,255,255,0.08);
+    }
+    .cell.tile {
+      background: var(--tile);
+      border: 2px solid rgba(255,255,255,0.12);
+      cursor: pointer;
+      user-select: none;
+    }
+    .cell.tile:hover { background: var(--tile-hi); }
+    .cell.tile.selected {
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 156, 255, 0.25);
+    }
+    .cell.path {
+      background: var(--path);
+      border-color: rgba(108, 156, 255, 0.5);
+    }
+    .cell.shake { animation: shake 0.35s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,12,18,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 1rem;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      padding: 1.5rem 1.75rem;
+      border-radius: 16px;
+      max-width: 22rem;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    .modal h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+    .modal p { color: var(--muted); margin: 0 0 1.25rem; line-height: 1.5; }
+    .modal .actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+    .protocol-hint {
+      padding: 1.25rem;
+      max-width: 32rem;
+      margin: 0 auto;
+      text-align: center;
+      line-height: 1.55;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .protocol-hint code { color: var(--accent); font-size: 0.88em; }
+    .protocol-hint a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <h1>Memory Chains</h1>
+  <p class="sub demo-badge">Демо: один HTML-файл · 15 уровней. Полная версия с модулями — <code>index.html</code> + папка <code>src/</code>.</p>
+  <p class="sub">Пара одинаковых тайлов — только если есть путь по <strong>пустым</strong> клеткам внутри поля с не более чем <strong>одним поворотом</strong> (прямая или одна «ломаная»). Каждая попытка — минус один ход; на уровень есть <strong>лимит времени</strong>.</p>
+
+  <div class="bar">
+    <span class="stat bar-level">
+      <button type="button" class="secondary icon" id="btnPrev" aria-label="Предыдущий уровень">‹</button>
+      <span>Уровень <strong id="levelIdx">1</strong> / <span id="levelTotal">15</span></span>
+      <button type="button" class="secondary icon" id="btnNext" aria-label="Следующий уровень">›</button>
+    </span>
+    <span class="stat" id="unlockStat" title="Открыто уровней">Открыто: <strong id="unlockCount">1</strong></span>
+    <span class="stat">Ходы: <strong id="movesLeft">—</strong></span>
+    <span class="stat timer" id="timerWrap" title="Секунды на уровень">Время: <strong id="timeLeft">—</strong></span>
+    <button type="button" class="secondary" id="btnRestart">Заново</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" aria-label="Игровое поле"></div>
+  </div>
+
+  <button type="button" class="reset-progress" id="btnResetProgress">Сбросить прогресс</button>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 id="modalTitle">—</h2>
+      <p id="modalText">—</p>
+      <div class="actions">
+        <button type="button" id="modalPrimary">OK</button>
+      </div>
+    </div>
+  </div>
+
+    <script>
+/** Раскладки уровней: null — пустая клетка, число — тип тайла (пара одинаковых). */
+const LEVELS = [
+  {
+    name: "Коридоры",
+    grid: [
+      [1, null, null, 2, null, null, 3, null],
+      [null, null, null, null, null, null, null, null],
+      [4, null, 1, null, 2, null, null, null],
+      [null, null, null, null, null, null, 4, null],
+      [null, 3, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Плотнее",
+    grid: [
+      [1, 2, null, 3, null, 1],
+      [null, null, null, null, 2, null],
+      [4, null, 5, null, null, 3],
+      [null, 4, null, 5, null, null],
+      [null, null, null, null, null, null],
+      [null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Петля",
+    grid: [
+      [1, null, null, 2, null, null, 3, null],
+      [null, null, null, null, null, null, 4, null],
+      [4, null, 1, null, 2, null, null, null],
+      [null, null, null, null, null, null, 3, null],
+      [5, null, null, null, 5, null, null, null],
+      [null, 6, null, null, null, null, 6, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Ступени",
+    grid: [
+      [1, 2, null, 3, null, 4],
+      [null, null, null, null, null, null],
+      [null, 1, null, 2, null, null],
+      [3, null, null, null, 4, null],
+      [5, null, 5, null, 6, null],
+      [null, null, null, null, null, null],
+      [6, null, null, null, null, null],
+      [null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Кольцо",
+    grid: [
+      [1, null, 2, null, 3, null, 4],
+      [null, null, null, null, null, null, null],
+      [5, null, 1, null, null, 2, null],
+      [null, null, null, null, 3, null, null],
+      [4, null, 5, null, 6, null, null],
+      [null, null, null, null, null, 6, null],
+      [null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Перекрёсток",
+    grid: [
+      [1, 2, null, null, null, 3, 4],
+      [null, null, null, 5, null, null, null],
+      [null, 1, null, null, null, 2, null],
+      [3, null, null, null, 5, null, 4],
+      [null, null, 6, null, null, null, null],
+      [null, null, null, null, 6, null, null],
+      [null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Туманные тропы",
+    grid: [
+      [1, null, null, 2, null, 3, null, 4],
+      [null, 5, null, null, null, null, null, null],
+      [null, null, null, null, 2, null, 1, null],
+      [3, null, 5, null, null, null, null, null],
+      [null, null, null, null, 4, null, null, null],
+      [6, null, null, 6, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Теснина",
+    grid: [
+      [1, 2, 3, null, 4, 5, null, 6],
+      [null, null, null, null, null, null, null, null],
+      [null, 1, null, 2, null, 3, null, null],
+      [4, null, null, null, 5, null, 6, null],
+      [null, null, 7, null, null, null, 7, null],
+      [null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Сплетение",
+    grid: [
+      [1, null, 2, 3, null, 4, null, 5],
+      [null, 6, null, null, null, null, 6, null],
+      [null, null, 1, null, 2, null, 3, null],
+      [4, null, null, null, null, 5, null, null],
+      [null, null, 7, null, 7, null, null, null],
+      [null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Ядро",
+    grid: [
+      [1, 2, null, 3, 4, null, 5, 6],
+      [null, null, null, null, null, null, null, null],
+      [7, null, 1, null, 2, null, 3, null],
+      [null, 4, null, 5, null, 6, null, null],
+      [null, null, null, null, 7, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Мост",
+    grid: [
+      [1, null, 2, null, 3, null, 4, null],
+      [null, null, null, null, null, null, null, null],
+      [5, null, 1, null, 2, null, 3, null],
+      [null, null, null, null, null, 4, null, null],
+      [6, null, null, null, null, null, null, 6],
+      [null, 5, null, 7, null, 7, null, null],
+      [null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Восьмёрка",
+    grid: [
+      [1, 2, 3, null, 4, 5, null, 6],
+      [null, null, null, null, null, null, null, null],
+      [7, null, 1, null, 2, null, 3, null],
+      [4, null, null, null, 5, null, 6, null],
+      [null, null, 8, null, null, null, 8, null],
+      [null, 7, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Лабиринт",
+    grid: [
+      [1, null, 2, 3, null, 4, null, 5],
+      [null, 6, null, null, null, null, 6, null],
+      [null, null, 1, null, 2, null, 3, null],
+      [4, null, null, null, 5, null, null, null],
+      [null, null, 7, null, 7, null, 8, null],
+      [null, null, null, null, null, null, null, 8],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Сгущение",
+    grid: [
+      [1, 2, null, 3, 4, null, 5, 6],
+      [null, null, null, null, null, null, null, null],
+      [7, null, 1, null, 2, null, 3, null],
+      [null, 4, null, 5, null, 6, null, 8],
+      [null, null, null, null, 7, null, null, null],
+      [null, null, 8, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+  {
+    name: "Финал",
+    grid: [
+      [1, 2, 3, null, 4, 5, null, 6],
+      [7, null, null, null, null, null, null, 7],
+      [null, 1, null, 2, null, 3, null, null],
+      [4, null, 8, null, 5, null, 6, null],
+      [null, null, null, 8, null, null, null, null],
+      [null, null, null, null, null, null, null, null],
+    ],
+  },
+];
+
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
+/** Максимум поворотов на пути (0 = только прямая линия, 1 = одна «ломаная»). */
+const MAX_PATH_TURNS = 1;
+
+function oppDir(d) {
+  return (d + 2) % 4;
+}
+
+/**
+ * Путь между двумя тайлами одного типа по пустым клеткам, внутри поля, ≤ MAX_PATH_TURNS поворотов.
+ * @returns {Array<[number, number]>|null}
+ */
+function findPath(grid, r1, c1, r2, c2) {
+  const R = grid.length;
+  const C = grid[0].length;
+  const t = grid[r1][c1];
+  if (t == null || grid[r2][c2] !== t) return null;
+  if (r1 === r2 && c1 === c2) return null;
+
+  const dr0 = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+  if (dr0 === 1) return [[r1, c1], [r2, c2]];
+
+  const inB = (r, c) => r >= 0 && r < R && c >= 0 && c < C;
+
+  const key = (r, c, ld) => `${r},${c},${ld}`;
+  const best = new Map();
+  const queue = [];
+
+  for (let d = 0; d < 4; d++) {
+    const nr = r1 + DIRS[d][0];
+    const nc = c1 + DIRS[d][1];
+    if (!inB(nr, nc)) continue;
+    if (nr === r2 && nc === c2) return [[r1, c1], [r2, c2]];
+    if (grid[nr][nc] != null) continue;
+    best.set(key(nr, nc, d), 0);
+    queue.push({
+      r: nr,
+      c: nc,
+      lastD: d,
+      turns: 0,
+      path: [[r1, c1], [nr, nc]],
+    });
+  }
+
+  while (queue.length) {
+    const cur = queue.shift();
+    const { r, c, lastD, turns, path } = cur;
+
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === oppDir(lastD)) continue;
+
+      const nr = r + DIRS[nd][0];
+      const nc = c + DIRS[nd][1];
+      if (!inB(nr, nc)) continue;
+
+      const newTurns = nd === lastD ? turns : turns + 1;
+      if (newTurns > MAX_PATH_TURNS) continue;
+
+      if (nr === r2 && nc === c2) {
+        return [...path, [r2, c2]];
+      }
+
+      if (grid[nr][nc] != null) continue;
+
+      const k = key(nr, nc, nd);
+      const prev = best.get(k);
+      if (prev !== undefined && prev <= newTurns) continue;
+      best.set(k, newTurns);
+
+      queue.push({
+        r: nr,
+        c: nc,
+        lastD: nd,
+        turns: newTurns,
+        path: [...path, [nr, nc]],
+      });
+    }
+  }
+
+  return null;
+}
+
+function canConnect(grid, r1, c1, r2, c2) {
+  return findPath(grid, r1, c1, r2, c2) != null;
+}
+
+function countPairsInGrid(g) {
+  let n = 0;
+  for (const row of g) for (const x of row) if (x != null) n++;
+  return n / 2;
+}
+
+function moveBudgetForLevel(pairs, levelIndex) {
+  const base = pairs * 2;
+  const slack = Math.max(2, Math.ceil(pairs * 0.28));
+  const tutorial = levelIndex === 0 ? 2 : 0;
+  return base + slack + tutorial;
+}
+
+/**
+ * Секунды на уровень: первый уровень ровно 30 с, дальше +5 с за индекс и бонус за «тяжёлые» поля (много пар).
+ */
+function timeLimitSecondsForLevel(levelIndex, pairs) {
+  return 30 + levelIndex * 5 + Math.max(0, pairs - 4) * 3;
+}
+
+const STORAGE_KEY = "memoryChains.demo.progress.v1";
+
+/**
+ * @param {object|null} data — распарсенный JSON из localStorage
+ * @param {number} lastLevelIndex — LEVELS.length - 1
+ */
+function normalizeProgress(data, lastLevelIndex) {
+  const maxI = lastLevelIndex;
+  let maxUnlocked = 0;
+  let lastPlayed = 0;
+  if (data && data.v === 1) {
+    maxUnlocked = Number(data.maxUnlocked);
+    lastPlayed = Number(data.lastPlayed);
+    if (!Number.isFinite(maxUnlocked)) maxUnlocked = 0;
+    if (!Number.isFinite(lastPlayed)) lastPlayed = 0;
+  }
+  maxUnlocked = Math.max(0, Math.min(maxUnlocked, maxI));
+  lastPlayed = Math.max(0, Math.min(lastPlayed, maxI));
+  lastPlayed = Math.min(lastPlayed, maxUnlocked);
+  return { maxUnlocked, lastPlayed };
+}
+
+function lastLevelIndex() {
+  return LEVELS.length - 1;
+}
+
+const SYMBOLS = ["", "◆", "●", "▲", "■", "★", "✦", "◇", "○", "⬡", "⬢", "⊕", "⊗", "◎"];
+
+const maxI = lastLevelIndex();
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return normalizeProgress(null, maxI);
+    return normalizeProgress(JSON.parse(raw), maxI);
+  } catch {
+    return normalizeProgress(null, maxI);
+  }
+}
+
+function saveProgress(progress) {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        maxUnlocked: progress.maxUnlocked,
+        lastPlayed: progress.lastPlayed,
+      })
+    );
+  } catch (_) {}
+}
+
+let progress = loadProgress();
+
+let levelIndex = 0;
+let grid = [];
+let movesLeft = 0;
+let timeLeftSec = 0;
+let selected = null;
+let ended = false;
+let timerId = null;
+
+const boardEl = document.getElementById("board");
+const movesEl = document.getElementById("movesLeft");
+const timeLeftEl = document.getElementById("timeLeft");
+const timerWrap = document.getElementById("timerWrap");
+const levelIdxEl = document.getElementById("levelIdx");
+const levelTotalEl = document.getElementById("levelTotal");
+const unlockCountEl = document.getElementById("unlockCount");
+const btnPrev = document.getElementById("btnPrev");
+const btnNext = document.getElementById("btnNext");
+const btnRestart = document.getElementById("btnRestart");
+const btnResetProgress = document.getElementById("btnResetProgress");
+const overlay = document.getElementById("overlay");
+const modalTitle = document.getElementById("modalTitle");
+const modalText = document.getElementById("modalText");
+const modalPrimary = document.getElementById("modalPrimary");
+
+function cloneGrid(g) {
+  return g.map((row) => row.slice());
+}
+
+function countTiles(g) {
+  let n = 0;
+  for (const row of g) for (const x of row) if (x != null) n++;
+  return n;
+}
+
+function updateNav() {
+  btnPrev.disabled = levelIndex <= 0;
+  btnNext.disabled = levelIndex >= progress.maxUnlocked;
+  unlockCountEl.textContent = String(progress.maxUnlocked + 1);
+}
+
+function stopTimer() {
+  if (timerId != null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function updateTimerDisplay() {
+  const t = Math.max(0, timeLeftSec);
+  timeLeftEl.textContent = String(t);
+  timerWrap.classList.toggle("timer-warn", t <= 10 && t > 0);
+  timerWrap.classList.toggle("timer-critical", t <= 5 && t > 0);
+}
+
+function startTimer() {
+  stopTimer();
+  updateTimerDisplay();
+  timerId = setInterval(() => {
+    if (ended) return;
+    timeLeftSec -= 1;
+    updateTimerDisplay();
+    if (timeLeftSec <= 0) {
+      stopTimer();
+      onTimeUp();
+    }
+  }, 1000);
+}
+
+function onTimeUp() {
+  if (ended) return;
+  if (countTiles(grid) === 0) return;
+  ended = true;
+  showModal(
+    "Время вышло",
+    "Попробуй быстрее или нажми «Заново».",
+    "Заново",
+    () => {
+      hideModal();
+      startLevel(levelIndex);
+    }
+  );
+}
+
+function startLevel(i) {
+  if (i < 0 || i >= LEVELS.length) return;
+  if (i > progress.maxUnlocked) return;
+  stopTimer();
+  levelIndex = i;
+  progress.lastPlayed = i;
+  saveProgress(progress);
+  const L = LEVELS[i];
+  grid = cloneGrid(L.grid);
+  const pairs = countPairsInGrid(grid);
+  movesLeft = moveBudgetForLevel(pairs, i);
+  timeLeftSec = timeLimitSecondsForLevel(i, pairs);
+  selected = null;
+  ended = false;
+  levelIdxEl.textContent = String(i + 1);
+  levelTotalEl.textContent = String(LEVELS.length);
+  updateNav();
+  render();
+  startTimer();
+}
+
+function tileColor(type) {
+  const hues = [0, 210, 145, 280, 35, 330, 180, 265, 120, 300, 55, 240, 15, 195];
+  const h = hues[(type - 1) % hues.length];
+  return `hsl(${h} 55% 62%)`;
+}
+
+function render() {
+  movesEl.textContent = String(movesLeft);
+  updateTimerDisplay();
+  const R = grid.length;
+  const C = grid[0].length;
+  boardEl.style.gridTemplateColumns = `repeat(${C}, var(--cell))`;
+  boardEl.innerHTML = "";
+
+  for (let r = 0; r < R; r++) {
+    for (let c = 0; c < C; c++) {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cell " + (grid[r][c] == null ? "empty" : "tile");
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+
+      if (grid[r][c] != null) {
+        const t = grid[r][c];
+        cell.textContent = SYMBOLS[t] || String(t);
+        cell.style.color = tileColor(t);
+        if (selected && selected.r === r && selected.c === c) {
+          cell.classList.add("selected");
+        }
+      } else {
+        cell.disabled = true;
+        cell.setAttribute("aria-label", "Пусто");
+      }
+
+      if (grid[r][c] != null) {
+        cell.setAttribute("aria-label", `Тайл ${grid[r][c]}`);
+        cell.addEventListener("click", () => onCellClick(r, c));
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function flashPath(pathCells) {
+  if (!pathCells || pathCells.length < 2) return;
+  const set = new Set(pathCells.map(([r, c]) => `${r},${c}`));
+  const buttons = boardEl.querySelectorAll(".cell.tile, .cell.empty");
+  buttons.forEach((btn) => {
+    const r = +btn.dataset.r;
+    const c = +btn.dataset.c;
+    if (set.has(`${r},${c}`)) btn.classList.add("path");
+  });
+  setTimeout(() => {
+    boardEl.querySelectorAll(".path").forEach((el) => el.classList.remove("path"));
+  }, 420);
+}
+
+function shakeTiles(r1, c1, r2, c2) {
+  boardEl.querySelectorAll(".cell.tile").forEach((btn) => {
+    const r = +btn.dataset.r;
+    const c = +btn.dataset.c;
+    if ((r === r1 && c === c1) || (r === r2 && c === c2)) {
+      btn.classList.add("shake");
+      setTimeout(() => btn.classList.remove("shake"), 400);
+    }
+  });
+}
+
+function onCellClick(r, c) {
+  if (ended || grid[r][c] == null) return;
+
+  if (!selected) {
+    selected = { r, c };
+    render();
+    return;
+  }
+
+  if (selected.r === r && selected.c === c) {
+    selected = null;
+    render();
+    return;
+  }
+
+  const r1 = selected.r;
+  const c1 = selected.c;
+  selected = null;
+
+  const t1 = grid[r1][c1];
+  const t2 = grid[r][c];
+  movesLeft -= 1;
+
+  if (t1 !== t2) {
+    shakeTiles(r1, c1, r, c);
+    render();
+    checkEnd();
+    return;
+  }
+
+  const path = findPath(grid, r1, c1, r, c);
+  if (!path) {
+    shakeTiles(r1, c1, r, c);
+    render();
+    checkEnd();
+    return;
+  }
+
+  flashPath(path);
+  grid[r1][c1] = null;
+  grid[r][c] = null;
+  render();
+  checkEnd();
+}
+
+function checkEnd() {
+  const tiles = countTiles(grid);
+  if (tiles === 0) {
+    stopTimer();
+    ended = true;
+    const L = LEVELS[levelIndex];
+    const bonus = movesLeft;
+    progress.maxUnlocked = Math.min(
+      Math.max(progress.maxUnlocked, levelIndex + 1),
+      maxI
+    );
+    if (levelIndex < maxI) progress.lastPlayed = levelIndex + 1;
+    else progress.lastPlayed = 0;
+    saveProgress(progress);
+    updateNav();
+    showModal(
+      "Победа!",
+      `Уровень «${L.name}» пройден. Осталось ходов: ${bonus}, секунд: ${timeLeftSec}.`,
+      levelIndex < LEVELS.length - 1 ? "Следующий уровень" : "С первого уровня",
+      () => {
+        hideModal();
+        if (levelIndex < LEVELS.length - 1) startLevel(levelIndex + 1);
+        else startLevel(0);
+      }
+    );
+    return;
+  }
+  if (movesLeft <= 0) {
+    stopTimer();
+    ended = true;
+    showModal(
+      "Ходы кончились",
+      "Попробуй другой порядок пар или нажми «Заново».",
+      "Заново",
+      () => {
+        hideModal();
+        startLevel(levelIndex);
+      }
+    );
+  }
+}
+
+function showModal(title, text, primaryLabel, onPrimary) {
+  modalTitle.textContent = title;
+  modalText.textContent = text;
+  modalPrimary.textContent = primaryLabel;
+  overlay.classList.add("open");
+  const handler = () => {
+    modalPrimary.removeEventListener("click", handler);
+    onPrimary();
+  };
+  modalPrimary.addEventListener("click", handler);
+}
+
+function hideModal() {
+  overlay.classList.remove("open");
+}
+
+btnRestart.addEventListener("click", () => startLevel(levelIndex));
+
+btnPrev.addEventListener("click", () => startLevel(levelIndex - 1));
+
+btnNext.addEventListener("click", () => {
+  if (levelIndex < progress.maxUnlocked) startLevel(levelIndex + 1);
+});
+
+btnResetProgress.addEventListener("click", () => {
+  if (!confirm("Сбросить весь прогресс и начать с первого уровня?")) return;
+  progress = { maxUnlocked: 0, lastPlayed: 0 };
+  saveProgress(progress);
+  startLevel(0);
+});
+
+overlay.addEventListener("click", (e) => {
+  if (e.target === overlay && ended) hideModal();
+});
+
+startLevel(Math.min(progress.lastPlayed, progress.maxUnlocked));
+
+  </script>
+</body>
+</html>

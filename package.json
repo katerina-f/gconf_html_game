@@ -1,0 +1,14 @@
+{
+  "name": "memory-chains",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Memory Chains — браузерная головоломка (мемо + путь по сетке)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/game-logic.test.js",
+    "build:demo": "node scripts/build-demo.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
